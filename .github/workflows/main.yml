@@ -37,32 +37,47 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Locate Gradle project and generate icons
+      - name: Extract zip and locate Gradle project
         run: |
-          # यदि प्रोजेक्ट रूट में है तो "." रखें, या सब-फ़ोल्डर में है तो फ़ोल्डर का नाम लिखें (जैसे "android")
-          PROJECT_DIR="."
-          if [ ! -f "$PROJECT_DIR/settings.gradle" ] && [ ! -f "$PROJECT_DIR/settings.gradle.kts" ] && [ ! -f "$PROJECT_DIR/build.gradle" ] && [ ! -f "$PROJECT_DIR/build.gradle.kts" ]; then
-            FOUND_DIR=$(find . -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "build.gradle" -o -name "build.gradle.kts" \) -not -path "*/app/*" | head -n 1 | xargs -r dirname)
-            if [ -n "$FOUND_DIR" ]; then
-              PROJECT_DIR="$FOUND_DIR"
-              echo "Found Gradle project at: $PROJECT_DIR"
-            else
-              echo "ERROR: No Gradle project (settings.gradle / build.gradle) found in repository."
-              ls -la
-              exit 1
+          ZIP_FILE="VisionAI_Ultimate_Complete_v2_9.zip"
+          EXTRACT_DIR="extracted_project"
+
+          if [ -f "$ZIP_FILE" ]; then
+            mkdir -p "$EXTRACT_DIR"
+            unzip -q -o "$ZIP_FILE" -d "$EXTRACT_DIR"
+            echo "Extracted $ZIP_FILE into $EXTRACT_DIR"
+          else
+            EXTRACT_DIR="."
+          fi
+
+          FOUND_DIR=$(find "$EXTRACT_DIR" -maxdepth 4 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "build.gradle" -o -name "build.gradle.kts" \) -not -path "*/app/*" | head -n 1 | xargs -r dirname)
+
+          if [ -z "$FOUND_DIR" ]; then
+            # यदि app/build.gradle ही मौजूद हो और रूट build.gradle न हो
+            APP_GRADLE=$(find "$EXTRACT_DIR" -maxdepth 5 -path "*/app/build.gradle*" | head -n 1)
+            if [ -n "$APP_GRADLE" ]; then
+              FOUND_DIR=$(dirname "$(dirname "$APP_GRADLE")")
             fi
           fi
-          echo "GRADLE_PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
-          LOGO_PATH="$PROJECT_DIR/app/src/main/assets/vision_ai_logo.png"
+          if [ -z "$FOUND_DIR" ]; then
+            echo "ERROR: No Gradle project found inside $EXTRACT_DIR"
+            find "$EXTRACT_DIR" -maxdepth 3
+            exit 1
+          fi
+
+          echo "Found Gradle project at: $FOUND_DIR"
+          echo "GRADLE_PROJECT_DIR=$FOUND_DIR" >> $GITHUB_ENV
+
+          LOGO_PATH="$FOUND_DIR/app/src/main/assets/vision_ai_logo.png"
           if [ -f "$LOGO_PATH" ]; then
             sudo apt-get update
             sudo apt-get install -y imagemagick
             for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
               name=${d%%:*}
               size=${d##*:}
-              mkdir -p "$PROJECT_DIR/app/src/main/res/mipmap-$name"
-              convert "$LOGO_PATH" -resize ${size}x${size} "$PROJECT_DIR/app/src/main/res/mipmap-$name/ic_launcher.png"
+              mkdir -p "$FOUND_DIR/app/src/main/res/mipmap-$name"
+              convert "$LOGO_PATH" -resize ${size}x${size} "$FOUND_DIR/app/src/main/res/mipmap-$name/ic_launcher.png"
             done
           else
             echo "Logo not found at $LOGO_PATH, skipping icon generation."
