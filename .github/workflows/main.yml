@@ -53,7 +53,6 @@ jobs:
           FOUND_DIR=$(find "$EXTRACT_DIR" -maxdepth 4 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "build.gradle" -o -name "build.gradle.kts" \) -not -path "*/app/*" | head -n 1 | xargs -r dirname)
 
           if [ -z "$FOUND_DIR" ]; then
-            # यदि app/build.gradle ही मौजूद हो और रूट build.gradle न हो
             APP_GRADLE=$(find "$EXTRACT_DIR" -maxdepth 5 -path "*/app/build.gradle*" | head -n 1)
             if [ -n "$APP_GRADLE" ]; then
               FOUND_DIR=$(dirname "$(dirname "$APP_GRADLE")")
@@ -81,6 +80,15 @@ jobs:
             done
           else
             echo "Logo not found at $LOGO_PATH, skipping icon generation."
+          fi
+
+      - name: Inspect MainActivity around line 379
+        run: |
+          TARGET="$GRADLE_PROJECT_DIR/app/src/main/java/com/visionai/ultimate/MainActivity.kt"
+          if [ -f "$TARGET" ]; then
+            nl -ba "$TARGET" | sed -n '370,390p'
+          else
+            find "$GRADLE_PROJECT_DIR" -name "MainActivity.kt"
           fi
 
       - name: Build debug APK
