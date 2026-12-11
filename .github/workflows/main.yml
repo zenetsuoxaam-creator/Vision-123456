@@ -39,14 +39,19 @@ jobs:
 
       - name: Generate launcher icons from logo
         run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            name=${d%%:*}
-            size=${d##*:}
-            mkdir -p app/src/main/res/mipmap-$name
-            convert app/src/main/assets/vision_ai_logo.png -resize ${size}x${size} app/src/main/res/mipmap-$name/ic_launcher.png
-          done
+          LOGO_PATH="app/src/main/assets/vision_ai_logo.png"
+          if [ -f "$LOGO_PATH" ]; then
+            sudo apt-get update
+            sudo apt-get install -y imagemagick
+            for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+              name=${d%%:*}
+              size=${d##*:}
+              mkdir -p app/src/main/res/mipmap-$name
+              convert "$LOGO_PATH" -resize ${size}x${size} app/src/main/res/mipmap-$name/ic_launcher.png
+            done
+          else
+            echo "Logo not found at $LOGO_PATH, skipping icon generation."
+          fi
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
