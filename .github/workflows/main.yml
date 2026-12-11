@@ -24,9 +24,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install SDK platform and build-tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        with:
+          api-level: 35
+          build-tools: '35.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -35,19 +35,21 @@ jobs:
 
       - name: Generate launcher icons from logo
         run: |
+          sudo apt-get update
           sudo apt-get install -y imagemagick
           for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            name=${d%%:*}; size=${d##*:}
+            name=${d%%:*}
+            size=${d##*:}
             mkdir -p app/src/main/res/mipmap-$name
             convert app/src/main/assets/vision_ai_logo.png -resize ${size}x${size} app/src/main/res/mipmap-$name/ic_launcher.png
           done
 
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: VISION-AI-ULTIMATE-4X-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-
+          if-no-files-found: error
